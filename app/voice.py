@@ -905,6 +905,7 @@ class Cuda(Served):
                 "first_audio_ms": answers[0].get("first_audio_ms") if answers else None,
                 "encode_ms": answers[0].get("encode_ms") if answers else None,
                 "load_s": job.get("load_s"), "device_gb": self.device_gb,
+                "peak_memory_gb": max((float(a["peak_memory_gb"]) for a in answers if a.get("peak_memory_gb") is not None), default=None),
                 "chunks": len(answers), "finish": ["stop" if a.get("eos") else "length" for a in answers], "stream": live,
                 **({"stalled": stalls} if stalls else {})}
 

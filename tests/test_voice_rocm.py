@@ -131,3 +131,17 @@ def test_stop_rule():
     assert not rule(5, 0.5)  # before the floor: not a candidate
     assert not rule(12, 0.2) and rule.hold_from == 11
     assert not rule(75, 0.0) and rule(76, 0.0) and rule.cut_frames == 25
+
+
+def test_a_take_keeps_the_engines_peak_memory(linux, monkeypatch, tmp_path):
+    """The engine's peak_memory_gb (largest of the parts) reaches the take, as its frames and timings do."""
+    one = voice.Rocm()
+    monkeypatch.setattr(one, "start", lambda job: True)
+    monkeypatch.setattr(one, "unstalled", lambda job, request, out, answer, index: answer)
+    peaks = iter([40.5, 41.25])
+    monkeypatch.setattr(one, "ask", lambda job, request, timeout: {"frames": 100, "audio_s": 4.65, "fps": 21.5, "eos": True,
+                                                                     "total_ms": 4700, "peak_memory_gb": next(peaks)})
+    monkeypatch.setattr(voice, "join_wavs", lambda files, wav, gap: None)
+    text = " ".join(["Five more words are here."] * (voice.Rocm.CHUNK_WORDS // 5 + 2))
+    measured = one.make({"id": "t"}, text, tmp_path / "take.wav", None, 1, {"temperature": 1.0, "top_k": 30, "top_p": 0.9}, live=False)
+    assert measured["chunks"] == 2 and measured["peak_memory_gb"] == 41.25
