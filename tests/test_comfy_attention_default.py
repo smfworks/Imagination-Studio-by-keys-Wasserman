@@ -10,13 +10,15 @@ SCRIPT = (ROOT / "spark/comfy.sh").read_text()
 
 def default_args(tmp_path, hip: bool) -> str:
     """Run the script's own DEFAULT_ARGS lines against a stand-in venv python that answers the torch probe."""
+    probe = re.search(r'    ROCM=0\n.*?ROCM=1; fi\n', SCRIPT, re.S)
+    assert probe, "comfy.sh no longer probes the venv's torch for ROCm"
     block = re.search(r'    DEFAULT_ARGS="--use-ck-attention"\n.*?\n    fi\n', SCRIPT, re.S)
     assert block, "comfy.sh no longer sets DEFAULT_ARGS"
     python = tmp_path / "venv/bin/python"
     python.parent.mkdir(parents=True)
     python.write_text(f"#!/bin/sh\nexit {0 if hip else 1}\n")
     python.chmod(0o755)
-    done = subprocess.run(["bash", "-c", block.group(0) + '\necho "$DEFAULT_ARGS"'], capture_output=True, text=True,
+    done = subprocess.run(["bash", "-c", probe.group(0) + block.group(0) + '\necho "$DEFAULT_ARGS"'], capture_output=True, text=True,
                           env={"PATH": "/usr/bin:/bin", "PREFIX": str(tmp_path)})
     assert done.returncode == 0, done.stderr
     return done.stdout.strip()
